@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.services import housing_auth as auth
 from app.services import listings
+from app.utilities.query_params import OptionalIntQuery
 
 router = APIRouter(tags=["student-accommodation"])
 
@@ -100,7 +101,7 @@ def transition(
 @router.get("/student/listings")
 def browse(
     area: str | None = None,
-    max_price: int | None = None,
+    max_price: OptionalIntQuery = None,
     amenity: str | None = None,
     x_user_id: str | None = Header(default=None),
 ) -> dict[str, Any]:

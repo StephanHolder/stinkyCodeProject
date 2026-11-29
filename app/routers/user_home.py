@@ -3,6 +3,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi import status
 from app.dependencies.session import SessionDep
 from app.dependencies.auth import AuthDep, IsUserLoggedIn, get_current_user, is_admin
+from app.utilities.query_params import OptionalIntQuery
 from . import router, templates
 from app.services import listings
 
@@ -11,13 +12,16 @@ from app.services import listings
 async def user_home_view(
     request: Request,
     user: AuthDep,
-    db:SessionDep
+    db: SessionDep,
+    area: str | None = None,
+    max_price: OptionalIntQuery = None,
+    amenity: str | None = None,
 ):
     browse_result = listings.browse_for_students(
         user.id,
-        area=None,
-        max_price=None,
-        amenity=None,
+        area=area,
+        max_price=max_price,
+        amenity=amenity,
     )
     return templates.TemplateResponse(
         request=request, 
@@ -25,5 +29,8 @@ async def user_home_view(
         context={
             "user": user,
             "listings": browse_result.get("listings", []) if browse_result.get("ok") else [],
+            "area": area or "",
+            "max_price": max_price if max_price is not None else "",
+            "amenity": amenity or "",
         }
     )
