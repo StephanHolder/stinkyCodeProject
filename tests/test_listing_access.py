@@ -116,6 +116,41 @@ def test_registered_students_browse_only_active_listings_with_contact(
     assert result[0]["contact_email"] == "owner@example.com"
 
 
+def test_empty_price_filter_is_ignored(api_client, listing_api_data):
+    response = api_client.get(
+        "/api/student/listings?max_price=",
+        headers=_headers(listing_api_data["users"]["registered"]),
+    )
+
+    assert response.status_code == 200
+    assert [listing["title"] for listing in response.json()["listings"]] == [
+        "Active home"
+    ]
+
+
+def test_authenticated_student_can_browse_from_home_page(
+    api_client, listing_api_data, test_engine, monkeypatch
+):
+    from app import database
+    from app.dependencies.auth import get_current_user
+    from app.main import app
+
+    monkeypatch.setattr(database, "engine", test_engine)
+    with Session(test_engine) as session:
+        student = session.get(User, listing_api_data["users"]["registered"])
+    monkeypatch.setitem(
+        app.dependency_overrides, get_current_user, lambda: student
+    )
+
+    response = api_client.get(
+        "/app?area=st_augustine&max_price=&amenity=wifi"
+    )
+
+    assert response.status_code == 200
+    assert "Active home" in response.text
+    assert 'action="/app"' in response.text
+
+
 def test_provisional_students_browse_active_listings_without_contact(
     api_client, listing_api_data
 ):

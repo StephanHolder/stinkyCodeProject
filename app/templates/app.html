@@ -7,22 +7,22 @@
   Browse verified listings, message landlords, and map each API route to a stakeholder need.
   Seeded listings and accounts are ready after <code>python manage.py init</code>.
 </p>
-<form class="row g-2 mb-3" method="get" action="/api/student/listings">
+<form class="row g-2 mb-3" method="get" action="/app">
   <div class="col-md-3">
     <label class="form-label" for="student-area">Area</label>
     <select class="form-select" id="student-area" name="area">
-      <option value="">Any area</option>
-      <option value="st_augustine">St. Augustine</option>
-      <option value="mount_hope">Mount Hope</option>
+      <option value="" {{ 'selected' if not area }}>Any area</option>
+      <option value="st_augustine" {{ 'selected' if area == 'st_augustine' }}>St. Augustine</option>
+      <option value="mount_hope" {{ 'selected' if area == 'mount_hope' }}>Mount Hope</option>
     </select>
   </div>
   <div class="col-md-3">
     <label class="form-label" for="student-price">Maximum price</label>
-    <input class="form-control" id="student-price" name="max_price" type="number" min="1">
+    <input class="form-control" id="student-price" name="max_price" type="number" min="1" value="{{ max_price }}">
   </div>
   <div class="col-md-3">
     <label class="form-label" for="student-amenity">Amenity</label>
-    <input class="form-control" id="student-amenity" name="amenity" placeholder="wifi">
+    <input class="form-control" id="student-amenity" name="amenity" placeholder="wifi" value="{{ amenity }}">
   </div>
   <div class="col-md-3 d-flex align-items-end">
     <button class="btn btn-primary" type="submit">Browse listings</button>
@@ -50,6 +50,5 @@
 {% endif %}
 <div class="app-actions">
   <a href="/docs">Open API docs</a>
-  <a class="secondary" href="/api/student/listings">Student listings</a>
 </div>
 {% endblock %}
