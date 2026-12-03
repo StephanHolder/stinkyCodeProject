@@ -23,6 +23,9 @@ def test_authenticate_user_returns_token_for_valid_credentials(monkeypatch):
     )
 
     class FakeUserRepository:
+        def get_by_student_id(self, student_id):
+            return None
+
         def get_by_username(self, username):
             return user if username == "alice" else None
 
@@ -45,6 +48,9 @@ def test_authenticate_user_returns_none_for_invalid_credentials():
     )
 
     class FakeUserRepository:
+        def get_by_student_id(self, student_id):
+            return None
+
         def get_by_username(self, username):
             return user if username == "alice" else None
 

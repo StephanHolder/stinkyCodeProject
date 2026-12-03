@@ -1,9 +1,11 @@
-from sqlmodel import Session, select, func
-from app.models.user import UserBase, User
-from typing import Optional, Tuple
-from app.utilities.pagination import Pagination
-from app.schemas.user import UserUpdate
 import logging
+from typing import Optional, Tuple
+
+from sqlmodel import Session, func, select
+
+from app.models.user import User, UserBase
+from app.schemas.user import UserUpdate
+from app.utilities.pagination import Pagination
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +43,36 @@ class UserRepository:
     def get_by_username(self, username: str) -> Optional[User]:
         return self.db.exec(select(User).where(User.username == username)).one_or_none()
 
+    def get_by_student_id(self, student_id: str) -> Optional[User]:
+        return self.db.exec(
+            select(User).where(
+                User.student_id == student_id,
+                User.role == "student",
+                User.provisional == 0,
+            )
+        ).one_or_none()
+
+    def get_by_login_identifier(self, identifier: str) -> Optional[User]:
+        return self.get_by_student_id(identifier) or self.get_by_username(identifier)
+
     def get_by_id(self, user_id: int) -> Optional[User]:
         return self.db.get(User, user_id)
+
+    def update_student_id(self, user_id: int, student_id: str) -> User:
+        user = self.db.get(User, user_id)
+        if not user:
+            raise ValueError("User does not exist")
+        user.student_id = student_id
+        user.provisional = 0
+        try:
+            self.db.add(user)
+            self.db.commit()
+            self.db.refresh(user)
+            return user
+        except Exception as e:
+            logger.error(f"An error occurred while updating student ID: {e}")
+            self.db.rollback()
+            raise
 
     def get_all_users(self) -> list[User]:
         return self.db.exec(select(User)).all()

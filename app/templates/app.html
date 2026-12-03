@@ -3,6 +3,21 @@
 
 {% block subpage_content %}
 <h1>Housing home</h1>
+{% if user.role == "student" and user.provisional %}
+<section class="mb-4">
+  <h2 class="h5">Have a student ID now?</h2>
+  <p>Add it to authenticate your student account and use it to sign in.</p>
+  <form method="post" action="{{ url_for('authenticate_student_account') }}" class="row g-2">
+    <div class="col-md-6">
+      <label class="form-label" for="student-id">Student ID number</label>
+      <input class="form-control" id="student-id" name="student_id" type="text" inputmode="numeric" required>
+    </div>
+    <div class="col-md-3 d-flex align-items-end">
+      <button class="btn btn-primary" type="submit">Add student ID</button>
+    </div>
+  </form>
+</section>
+{% endif %}
 <p>
   Browse verified listings, message landlords, and map each API route to a stakeholder need.
   Seeded listings and accounts are ready after <code>python manage.py init</code>.
