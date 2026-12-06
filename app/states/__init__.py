@@ -8,8 +8,8 @@ from app.models.listing_status import ListingStatus
 from app.states.base import InvalidTransition, ListingState
 from app.states.concrete import (
     ActiveState,
+    AdminDeactivatedState,
     ApprovedState,
-    ForceDeactivatedState,
     InactiveState,
     PendingState,
     ProvisionalState,
@@ -24,7 +24,7 @@ _STATES: dict[ListingStatus, type[ListingState]] = {
     ListingStatus.REJECTED: RejectedState,
     ListingStatus.ACTIVE: ActiveState,
     ListingStatus.INACTIVE: InactiveState,
-    ListingStatus.FORCE_DEACTIVATED: ForceDeactivatedState,
+    ListingStatus.ADMIN_DEACTIVATED: AdminDeactivatedState,
     ListingStatus.WITHDRAWN: WithdrawnState,
 }
 

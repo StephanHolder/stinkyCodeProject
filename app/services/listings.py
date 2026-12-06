@@ -41,9 +41,22 @@ def submit_listing(
         )
 
 
-def transition(actor_id: int, listing_id: int, action: str) -> dict[str, Any]:
+def transition(
+    actor_id: int,
+    listing_id: int,
+    action: str,
+    *,
+    rejection_reason: str | None = None,
+    deactivation_reason: str | None = None,
+) -> dict[str, Any]:
     with Session(engine) as session:
-        return _service(session).transition(get_user(actor_id), listing_id, action)
+        return _service(session).transition(
+            get_user(actor_id),
+            listing_id,
+            action,
+            rejection_reason=rejection_reason,
+            deactivation_reason=deactivation_reason,
+        )
 
 
 def browse_for_students(
@@ -62,6 +75,17 @@ def browse_for_students(
 def list_all(*, status: str | None = None) -> list[dict[str, Any]]:
     with Session(engine) as session:
         return _service(session).list_all(status)
+
+
+def moderation_queue(*, page: int = 1, per_page: int = 20) -> dict[str, Any]:
+    with Session(engine) as session:
+        return _service(session).moderation_queue(page=page, per_page=per_page)
+
+
+def list_for_landlord(landlord_id: int) -> dict[str, Any]:
+    with Session(engine) as session:
+        return _service(session).list_for_landlord(get_user(landlord_id))
+
 
 def send_message(student_id: int, listing_id: int, body: str) -> dict[str, Any]:
     with Session(engine) as session:

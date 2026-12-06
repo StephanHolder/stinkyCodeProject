@@ -33,6 +33,8 @@ class TransitionBody(BaseModel):
     action: str = Field(
         description="approve | provisionally_accept | reject | force_deactivate | activate | deactivate | resubmit | withdraw"
     )
+    rejection_reason: str | None = None
+    deactivation_reason: str | None = None
 
 
 class MessageBody(BaseModel):
@@ -84,7 +86,13 @@ def transition(
     body: TransitionBody,
     x_user_id: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    result = listings.transition(_actor_id(x_user_id), listing_id, body.action)
+    result = listings.transition(
+        _actor_id(x_user_id),
+        listing_id,
+        body.action,
+        rejection_reason=body.rejection_reason,
+        deactivation_reason=body.deactivation_reason,
+    )
     if not result.get("ok"):
         code = result.get("code")
         if code == "listing_not_found":
@@ -124,6 +132,32 @@ def admin_list(
         return {"listings": listings.list_all(status=status)}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/admin/listings/queue")
+def admin_moderation_queue(
+    page: int = 1,
+    per_page: int = 20,
+    x_user_id: str | None = Header(default=None),
+) -> dict[str, Any]:
+    actor = auth.get_user(_actor_id(x_user_id))
+    if not actor or actor["role"] != "admin":
+        raise HTTPException(status_code=403, detail="admin only")
+    if page < 1 or per_page < 1 or per_page > 100:
+        raise HTTPException(
+            status_code=400,
+            detail="page must be positive and per_page must be between 1 and 100",
+        )
+    return listings.moderation_queue(page=page, per_page=per_page)
+
+
+@router.get("/landlord/listings")
+def landlord_listings(x_user_id: str | None = Header(default=None)) -> dict[str, Any]:
+    actor_id = _actor_id(x_user_id)
+    result = listings.list_for_landlord(actor_id)
+    if not result.get("ok"):
+        raise HTTPException(status_code=403, detail=result.get("error"))
+    return result
 
 
 @router.post("/student/messages")
