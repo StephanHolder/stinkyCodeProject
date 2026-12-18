@@ -52,4 +52,14 @@ async def is_admin_dep(user: AuthDep):
         )
     return user
 
+async def is_landlord_dep(user: AuthDep):
+    if user.role != "landlord":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Landlords only",
+        )
+    return user
+
+LandlordDep = Annotated[User, Depends(is_landlord_dep)]
+
 AdminDep = Annotated[User, Depends(is_admin_dep)]

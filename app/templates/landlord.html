@@ -1,0 +1,81 @@
+{% extends "authenticated-base.html" %}
+{% block title %}My listings · NestLink{% endblock %}
+
+{% block subpage_content %}
+<h1>My listings</h1>
+<p class="text-secondary">
+  New listings start as pending and stay hidden from students until an admin approves them and you activate them.
+</p>
+
+<h2>Post a listing</h2>
+<form method="post" action="{{ url_for('landlord_create_listing') }}" class="mb-4">
+  <div class="mb-2">
+    <label for="title">Title</label>
+    <input class="form-control" id="title" name="title" required>
+  </div>
+  <div class="mb-2">
+    <label for="area">Area</label>
+    <select class="form-select" id="area" name="area" required>
+      <option value="st_augustine">St. Augustine</option>
+      <option value="mount_hope">Mount Hope</option>
+    </select>
+  </div>
+  <div class="mb-2">
+    <label for="price">Price per month ($)</label>
+    <input class="form-control" id="price" name="price" type="number" min="1" required>
+  </div>
+  <div class="mb-2">
+    <label for="amenities">Amenities (comma separated)</label>
+    <input class="form-control" id="amenities" name="amenities" placeholder="wifi, parking">
+  </div>
+  <div class="mb-2">
+    <label for="contact_phone">Contact phone</label>
+    <input class="form-control" id="contact_phone" name="contact_phone" required>
+  </div>
+  <div class="mb-2">
+    <label for="contact_email">Contact email</label>
+    <input class="form-control" id="contact_email" name="contact_email" type="email" required>
+  </div>
+  <button type="submit">Submit for review</button>
+</form>
+
+<h2>Your listings</h2>
+{% if listings %}
+<div class="table-responsive">
+  <table class="table">
+    <thead>
+      <tr><th>Listing</th><th>Area</th><th>Price</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    {% for listing in listings %}
+      <tr>
+        <td>{{ listing.title }}</td>
+        <td>{{ listing.area }}</td>
+        <td>${{ listing.price }}</td>
+        <td>
+          {{ listing.status }}
+          {% if listing.status == "rejected" and listing.rejection_reason %}
+            <br><small>Reason: {{ listing.rejection_reason }}</small>
+          {% elif listing.status == "admin_deactivated" and listing.deactivation_reason %}
+            <br><small>Reason: {{ listing.deactivation_reason }}</small>
+          {% endif %}
+        </td>
+        <td>
+          {% for action in listing.actions %}
+          <form method="post" action="{{ url_for('landlord_listing_action', listing_id=listing.id) }}" style="display:inline">
+            <input type="hidden" name="action" value="{{ action }}">
+            <button type="submit">{{ action | capitalize }}</button>
+          </form>
+          {% else %}
+            <span class="text-secondary">No actions available</span>
+          {% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="text-secondary">You haven't posted any listings yet.</p>
+{% endif %}
+{% endblock %}
