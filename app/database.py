@@ -36,8 +36,12 @@ engine = create_engine(
 def create_db_and_tables() -> None:
     # Ensure model modules are imported so tables are registered on metadata.
     import app.models  # noqa: F401
+    from app.models.user import User
 
     SQLModel.metadata.create_all(engine)
+    for index in User.__table__.indexes:
+        if index.unique and [column.name for column in index.columns] == ["student_id"]:
+            index.create(engine, checkfirst=True)
     migrate_listing_moderation_schema()
 
 

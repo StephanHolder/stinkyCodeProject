@@ -18,6 +18,8 @@ python manage.py run
 
 Open http://127.0.0.1:5000 — SSR auth shell; scenario JSON under `/api` and OpenAPI at `/docs`.
 
+Use **Create an account** to register as a landlord or student. Students choose either a student-ID account or a provisional account. Student-ID accounts sign in with their ID number; provisional students and landlords use their username. A provisional student can add an ID later from the signed-in home page. The current app records the submitted ID but does not verify it against a university registry.
+
 ## Seeded API accounts
 
 | Email | Password | Role |
