@@ -50,14 +50,16 @@ A listing is always in exactly one status. Each status is a class in `app/states
 | --- | --- |
 | pending | approve → approved; provisionally_accept → provisional; reject → rejected; withdraw → withdrawn |
 | provisional | approve → approved; reject → rejected; resubmit → pending; withdraw → withdrawn |
-| approved | activate → active; force_deactivate → force_deactivated; withdraw → withdrawn |
+| approved | activate → active; force_deactivate → admin_deactivated; withdraw → withdrawn |
 | rejected | resubmit → pending |
-| active | deactivate → inactive; force_deactivate → force_deactivated; withdraw → withdrawn |
+| active | deactivate → inactive; force_deactivate → admin_deactivated; withdraw → withdrawn |
 | inactive | activate → active; withdraw → withdrawn |
-| force_deactivated | resubmit → pending |
+| admin_deactivated | none (terminal; landlord cannot reactivate) |
 | withdrawn | none (terminal) |
 
-Admins perform approve, provisionally_accept, reject and force_deactivate. The owning landlord performs activate, deactivate, resubmit and withdraw. Only `active` listings are visible to students.
+Admins perform approve, provisionally_accept, reject and force_deactivate. Rejection requires a non-empty `rejection_reason`, which the owning landlord can read. Force-deactivation also requires a non-empty `deactivation_reason`. The owning landlord performs activate, deactivate, resubmit and withdraw. Only `active` listings are visible to students. Admins can review pending and provisional listings in the oldest-first, paginated `/api/admin/listings/queue`. Landlords can read their own listings and reasons through `/api/landlord/listings`.
+
+The `/admin` page includes forms to approve, provisionally accept, or reject queued listings, and to force-deactivate approved or active listings.
 
 Example (PowerShell): admin approves the seeded pending listing, then its landlord activates it.
 ```powershell

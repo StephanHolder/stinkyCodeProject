@@ -87,3 +87,23 @@ def test_list_all_can_filter_by_status(service):
 def test_list_all_rejects_unknown_status(service):
     with pytest.raises(ValueError):
         service.list_all("bogus")
+
+
+def test_conditional_status_update_rejects_a_stale_transition(test_session):
+    repository = ListingRepository(test_session)
+    listing_id = submit(ListingService(repository))["listing"]["id"]
+
+    approved = repository.transition_listing(
+        listing_id,
+        ListingStatus.PENDING,
+        ListingStatus.APPROVED,
+    )
+    stale_update = repository.transition_listing(
+        listing_id,
+        ListingStatus.PENDING,
+        ListingStatus.REJECTED,
+    )
+
+    assert approved is not None
+    assert stale_update is None
+    assert repository.get_by_id(listing_id).status is ListingStatus.APPROVED

@@ -1,4 +1,4 @@
-"""The eight lifecycle statuses a listing can be in."""
+"""The lifecycle statuses a listing can be in."""
 
 from enum import Enum
 
@@ -10,5 +10,5 @@ class ListingStatus(str, Enum):
     REJECTED = "rejected"
     ACTIVE = "active"
     INACTIVE = "inactive"
-    FORCE_DEACTIVATED = "force_deactivated"
+    ADMIN_DEACTIVATED = "admin_deactivated"
     WITHDRAWN = "withdrawn"

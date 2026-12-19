@@ -87,6 +87,39 @@ def listing_api_data(test_engine):
                 status=ListingStatus.INACTIVE,
                 created_at="2026-01-03T00:00:00+00:00",
             ),
+            "provisional": Listing(
+                landlord_id=users["owner"].id,
+                title="Provisional home",
+                area="mount_hope",
+                price=3200,
+                amenities="wifi",
+                contact_phone="555-0104",
+                contact_email="owner@example.com",
+                status=ListingStatus.PROVISIONAL,
+                created_at="2026-01-04T00:00:00+00:00",
+            ),
+            "approved": Listing(
+                landlord_id=users["owner"].id,
+                title="Approved home",
+                area="mount_hope",
+                price=3300,
+                amenities="wifi",
+                contact_phone="555-0105",
+                contact_email="owner@example.com",
+                status=ListingStatus.APPROVED,
+                created_at="2026-01-05T00:00:00+00:00",
+            ),
+            "rejected": Listing(
+                landlord_id=users["owner"].id,
+                title="Rejected home",
+                area="mount_hope",
+                price=3400,
+                amenities="wifi",
+                contact_phone="555-0106",
+                contact_email="owner@example.com",
+                status=ListingStatus.REJECTED,
+                created_at="2026-01-06T00:00:00+00:00",
+            ),
         }
         session.add_all(listings.values())
         session.commit()
@@ -277,3 +310,363 @@ def test_messages_require_eligibility_and_an_active_listing(
         messages = session.exec(select(Message)).all()
         assert len(messages) == 1
         assert messages[0].listing_id == listing_api_data["listings"]["active"]
+
+
+@pytest.mark.parametrize(
+    ("listing_key", "action", "expected_status"),
+    [
+        ("pending", "approve", ListingStatus.APPROVED),
+        ("pending", "provisionally_accept", ListingStatus.PROVISIONAL),
+        ("pending", "reject", ListingStatus.REJECTED),
+        ("provisional", "approve", ListingStatus.APPROVED),
+        ("provisional", "reject", ListingStatus.REJECTED),
+        ("active", "force_deactivate", ListingStatus.ADMIN_DEACTIVATED),
+        ("approved", "force_deactivate", ListingStatus.ADMIN_DEACTIVATED),
+    ],
+)
+def test_admin_moderation_transitions(
+    api_client, listing_api_data, listing_key, action, expected_status
+):
+    body = {"action": action}
+    if action == "reject":
+        body["rejection_reason"] = "Listing needs correction"
+    elif action == "force_deactivate":
+        body["deactivation_reason"] = "Policy violation"
+    response = api_client.post(
+        f"/api/listings/{listing_api_data['listings'][listing_key]}/transition",
+        headers=_headers(listing_api_data["users"]["admin"]),
+        json=body,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["listing"]["status"] == expected_status.value
+
+
+@pytest.mark.parametrize(
+    ("path", "method"),
+    [
+        ("/api/admin/listings", "get"),
+        ("/api/admin/listings/queue", "get"),
+    ],
+)
+@pytest.mark.parametrize("user_key", ["owner", "registered"])
+def test_non_admins_are_denied_from_admin_api_endpoints(
+    api_client, listing_api_data, path, method, user_key
+):
+    response = getattr(api_client, method)(
+        path, headers=_headers(listing_api_data["users"][user_key])
+    )
+
+    assert response.status_code == 403
+
+
+def test_non_admin_is_denied_from_admin_page(
+    api_client, listing_api_data, monkeypatch
+):
+    from app.dependencies.auth import get_current_user
+    from app.main import app
+    from app.models.user import User
+
+    user = User(
+        id=listing_api_data["users"]["registered"],
+        username="registered",
+        email="registered@example.com",
+        password="unused",
+        role="student",
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+
+    response = api_client.get("/admin")
+    moderation = api_client.post(
+        f"/admin/listings/{listing_api_data['listings']['pending']}/moderate",
+        data={"action": "approve"},
+    )
+
+    assert response.status_code == 403
+    assert moderation.status_code == 403
+
+
+def test_admin_page_renders_listing_status_values(
+    api_client, listing_api_data, monkeypatch
+):
+    from app.dependencies.auth import get_current_user
+    from app.main import app
+    from app.models.user import User
+
+    user = User(
+        id=listing_api_data["users"]["admin"],
+        username="admin",
+        email="admin@example.com",
+        password="unused",
+        role="admin",
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+
+    response = api_client.get("/admin")
+
+    assert response.status_code == 200
+    assert ">pending<" in response.text
+    assert ">provisional<" in response.text
+    assert "ListingStatus." not in response.text
+    assert 'value="approve"' in response.text
+    assert 'value="provisionally_accept"' in response.text
+    assert 'name="rejection_reason" required' in response.text
+    assert 'value="reject"' in response.text
+    assert 'name="deactivation_reason" required' in response.text
+    assert "Force deactivate" in response.text
+
+
+@pytest.mark.parametrize(
+    ("action", "expected_status"),
+    [
+        ("approve", ListingStatus.APPROVED),
+        ("provisionally_accept", ListingStatus.PROVISIONAL),
+        ("reject", ListingStatus.REJECTED),
+    ],
+)
+def test_admin_can_moderate_from_admin_page(
+    api_client, listing_api_data, test_engine, monkeypatch, action, expected_status
+):
+    from app.dependencies.auth import get_current_user
+    from app.main import app
+    from app.models.user import User
+
+    admin = User(
+        id=listing_api_data["users"]["admin"],
+        username="admin",
+        email="admin@example.com",
+        password="unused",
+        role="admin",
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: admin)
+    listing_id = listing_api_data["listings"]["pending"]
+
+    response = api_client.post(
+        f"/admin/listings/{listing_id}/moderate",
+        data={
+            "action": action,
+            "rejection_reason": (
+                "Listing needs correction" if action == "reject" else ""
+            ),
+            "deactivation_reason": (
+                "Policy violation" if action == "force_deactivate" else ""
+            ),
+        },
+    )
+
+    assert response.status_code == 200
+    assert "Listing " in response.text
+    with Session(test_engine) as session:
+        assert session.get(Listing, listing_id).status is expected_status
+
+
+def test_admin_can_force_deactivate_from_admin_page(
+    api_client, listing_api_data, test_engine, monkeypatch
+):
+    from app.dependencies.auth import get_current_user
+    from app.main import app
+    from app.models.user import User
+
+    admin = User(
+        id=listing_api_data["users"]["admin"],
+        username="admin",
+        email="admin@example.com",
+        password="unused",
+        role="admin",
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: admin)
+    listing_id = listing_api_data["listings"]["active"]
+
+    response = api_client.post(
+        f"/admin/listings/{listing_id}/moderate",
+        data={
+            "action": "force_deactivate",
+            "deactivation_reason": "Safety concern",
+        },
+    )
+
+    assert response.status_code == 200
+    with Session(test_engine) as session:
+        listing = session.get(Listing, listing_id)
+        assert listing.status is ListingStatus.ADMIN_DEACTIVATED
+        assert listing.deactivation_reason == "Safety concern"
+
+
+def test_moderation_queue_is_oldest_first_and_includes_provisional(
+    api_client, listing_api_data
+):
+    headers = _headers(listing_api_data["users"]["admin"])
+    first_page = api_client.get(
+        "/api/admin/listings/queue?page=1&per_page=1", headers=headers
+    )
+    second_page = api_client.get(
+        "/api/admin/listings/queue?page=2&per_page=1", headers=headers
+    )
+
+    assert first_page.status_code == second_page.status_code == 200
+    assert first_page.json()["total"] == 2
+    assert first_page.json()["listings"][0]["id"] == listing_api_data["listings"]["pending"]
+    assert second_page.json()["listings"][0]["id"] == listing_api_data["listings"]["provisional"]
+
+
+def test_rejection_reason_is_required_and_owner_scoped(
+    api_client, listing_api_data
+):
+    listing_id = listing_api_data["listings"]["pending"]
+    admin_headers = _headers(listing_api_data["users"]["admin"])
+    owner_headers = _headers(listing_api_data["users"]["owner"])
+
+    missing_reason = api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=admin_headers,
+        json={"action": "reject"},
+    )
+    blank_reason = api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=admin_headers,
+        json={"action": "reject", "rejection_reason": "   "},
+    )
+    rejected = api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=admin_headers,
+        json={"action": "reject", "rejection_reason": "  Incomplete details  "},
+    )
+    owner_listing = next(
+        listing
+        for listing in api_client.get(
+            "/api/landlord/listings", headers=owner_headers
+        ).json()["listings"]
+        if listing["id"] == listing_id
+    )
+    other_owner_listings = api_client.get(
+        "/api/landlord/listings",
+        headers=_headers(listing_api_data["users"]["other_landlord"]),
+    )
+
+    assert missing_reason.status_code == blank_reason.status_code == 400
+    assert rejected.status_code == 200
+    assert owner_listing["rejection_reason"] == "Incomplete details"
+    assert all(
+        listing["id"] != listing_id
+        for listing in other_owner_listings.json()["listings"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("listing_key", "action", "user_key", "expected_code"),
+    [
+        ("rejected", "approve", "admin", 409),
+        ("approved", "approve", "admin", 409),
+        ("pending", "force_deactivate", "admin", 409),
+        ("pending", "withdraw", "admin", 403),
+    ],
+)
+def test_invalid_moderation_transitions_fail(
+    api_client, listing_api_data, listing_key, action, user_key, expected_code
+):
+    response = api_client.post(
+        f"/api/listings/{listing_api_data['listings'][listing_key]}/transition",
+        headers=_headers(listing_api_data["users"][user_key]),
+        json={"action": action},
+    )
+
+    assert response.status_code == expected_code
+
+
+def test_force_deactivation_reason_is_required_and_owner_scoped(
+    api_client, listing_api_data
+):
+    listing_id = listing_api_data["listings"]["active"]
+    admin_headers = _headers(listing_api_data["users"]["admin"])
+    owner_headers = _headers(listing_api_data["users"]["owner"])
+
+    missing_reason = api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=admin_headers,
+        json={"action": "force_deactivate"},
+    )
+    blank_reason = api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=admin_headers,
+        json={"action": "force_deactivate", "deactivation_reason": "   "},
+    )
+    deactivated = api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=admin_headers,
+        json={"action": "force_deactivate", "deactivation_reason": "  Safety concern  "},
+    )
+    owner_listings = api_client.get("/api/landlord/listings", headers=owner_headers)
+    other_landlord_listings = api_client.get(
+        "/api/landlord/listings",
+        headers=_headers(listing_api_data["users"]["other_landlord"]),
+    )
+    student_listings = api_client.get(
+        "/api/landlord/listings",
+        headers=_headers(listing_api_data["users"]["registered"]),
+    )
+
+    assert missing_reason.status_code == blank_reason.status_code == 400
+    assert deactivated.status_code == 200
+    assert deactivated.json()["listing"]["admin_deactivated_by_id"] == listing_api_data["users"]["admin"]
+    reason_listing = next(
+        listing
+        for listing in owner_listings.json()["listings"]
+        if listing["id"] == listing_id
+    )
+    assert reason_listing["deactivation_reason"] == "Safety concern"
+    assert reason_listing["admin_deactivated_at"]
+    assert all(
+        listing["id"] != listing_id
+        for listing in other_landlord_listings.json()["listings"]
+    )
+    assert student_listings.status_code == 403
+
+    second_deactivation = api_client.post(
+        f"/api/listings/{listing_api_data['listings']['approved']}/transition",
+        headers=admin_headers,
+        json={"action": "force_deactivate", "deactivation_reason": "Policy violation"},
+    )
+    second_listing = next(
+        listing
+        for listing in api_client.get(
+            "/api/landlord/listings", headers=owner_headers
+        ).json()["listings"]
+        if listing["id"] == listing_api_data["listings"]["approved"]
+    )
+    assert second_deactivation.status_code == 200
+    assert second_listing["deactivation_reason"] == "Policy violation"
+
+
+def test_landlord_cannot_reactivate_admin_deactivated_listing(
+    api_client, listing_api_data
+):
+    listing_id = listing_api_data["listings"]["active"]
+    api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=_headers(listing_api_data["users"]["admin"]),
+        json={"action": "force_deactivate", "deactivation_reason": "Safety concern"},
+    )
+
+    response = api_client.post(
+        f"/api/listings/{listing_id}/transition",
+        headers=_headers(listing_api_data["users"]["owner"]),
+        json={"action": "activate"},
+    )
+
+    assert response.status_code == 409
+
+
+def test_approved_listings_are_not_publicly_visible(api_client, listing_api_data):
+    approved_id = listing_api_data["listings"]["pending"]
+    response = api_client.post(
+        f"/api/listings/{approved_id}/transition",
+        headers=_headers(listing_api_data["users"]["admin"]),
+        json={"action": "approve"},
+    )
+    browse = api_client.get(
+        "/api/student/listings",
+        headers=_headers(listing_api_data["users"]["registered"]),
+    )
+
+    assert response.status_code == 200
+    assert approved_id not in {listing["id"] for listing in browse.json()["listings"]}

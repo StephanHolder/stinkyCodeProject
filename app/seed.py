@@ -112,7 +112,7 @@ def seed(*, reset: bool = False) -> None:
             ("Approved Studio", "mount_hope", 3200, ListingStatus.APPROVED),
             ("Rejected Flat", "st_augustine", 2500, ListingStatus.REJECTED),
             ("Inactive Apartment", "mount_hope", 2900, ListingStatus.INACTIVE),
-            ("Force-Deactivated House", "st_augustine", 4000, ListingStatus.FORCE_DEACTIVATED),
+            ("Admin-Deactivated House", "st_augustine", 4000, ListingStatus.ADMIN_DEACTIVATED),
             ("Withdrawn Room", "mount_hope", 2000, ListingStatus.WITHDRAWN),
         ]
         for i, (title, area, price, status) in enumerate(extra, start=3):

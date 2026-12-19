@@ -49,7 +49,7 @@ class ApprovedState(ListingState):
         self._move_to(ListingStatus.ACTIVE)
 
     def force_deactivate(self) -> None:
-        self._move_to(ListingStatus.FORCE_DEACTIVATED)
+        self._move_to(ListingStatus.ADMIN_DEACTIVATED)
 
     def withdraw(self) -> None:
         self._move_to(ListingStatus.WITHDRAWN)
@@ -69,7 +69,7 @@ class ActiveState(ListingState):
         self._move_to(ListingStatus.INACTIVE)
 
     def force_deactivate(self) -> None:
-        self._move_to(ListingStatus.FORCE_DEACTIVATED)
+        self._move_to(ListingStatus.ADMIN_DEACTIVATED)
 
     def withdraw(self) -> None:
         self._move_to(ListingStatus.WITHDRAWN)
@@ -88,11 +88,8 @@ class InactiveState(ListingState):
         self._move_to(ListingStatus.WITHDRAWN)
 
 
-class ForceDeactivatedState(ListingState):
-    status = ListingStatus.FORCE_DEACTIVATED
-
-    def resubmit(self) -> None:
-        self._move_to(ListingStatus.PENDING)
+class AdminDeactivatedState(ListingState):
+    status = ListingStatus.ADMIN_DEACTIVATED
 
 
 class WithdrawnState(ListingState):

@@ -46,6 +46,7 @@ def _is_eligible_student(user: dict | None) -> bool:
 
 ALLOWED_AREAS = {"st_augustine", "mount_hope"}
 CONTACT_FIELDS = {"contact_phone", "contact_email"}
+PRIVATE_REASON_FIELDS = {"rejection_reason", "deactivation_reason"}
 
 class ListingService:
     def __init__(self, listing_repo: ListingRepository):
@@ -71,7 +72,15 @@ class ListingService:
         saved = self.listing_repo.save_listing(listing)
         return {"ok": True, "listing": saved.model_dump()}
 
-    def transition(self, actor: dict | None, listing_id: int, action: str) -> dict[str, Any]:
+    def transition(
+        self,
+        actor: dict | None,
+        listing_id: int,
+        action: str,
+        *,
+        rejection_reason: str | None = None,
+        deactivation_reason: str | None = None,
+    ) -> dict[str, Any]:
         if not actor:
             return _error("unknown user", "unknown_user")
         if action not in ACTIONS:
@@ -88,11 +97,42 @@ class ListingService:
             return _error("not your listing", "forbidden")
 
         try:
+            previous_status = ListingStatus(listing.status)
             apply_action(listing, action)
         except InvalidTransition as exc:
             return _error(str(exc), "invalid_transition")
 
-        saved = self.listing_repo.save_listing(listing)
+        normalized_rejection_reason = (rejection_reason or "").strip()
+        if action == "reject" and not normalized_rejection_reason:
+            listing.status = previous_status
+            return _error("rejection reason is required", "missing_rejection_reason")
+        normalized_deactivation_reason = (deactivation_reason or "").strip()
+        if action == "force_deactivate" and not normalized_deactivation_reason:
+            listing.status = previous_status
+            return _error(
+                "deactivation reason is required", "missing_deactivation_reason"
+            )
+
+        fields: dict[str, Any] = {}
+        if action == "reject":
+            fields = {"rejection_reason": normalized_rejection_reason}
+        elif action == "force_deactivate":
+            fields = {
+                "deactivation_reason": normalized_deactivation_reason,
+                "admin_deactivated_by_id": actor["id"],
+                "admin_deactivated_at": _now(),
+            }
+        saved = self.listing_repo.transition_listing(
+            listing_id,
+            previous_status,
+            ListingStatus(listing.status),
+            **fields,
+        )
+        if saved is None:
+            return _error(
+                "listing status changed before the transition could be applied",
+                "invalid_transition",
+            )
         return {"ok": True, "listing": saved.model_dump()}
 
     def browse_for_students(self, student: dict | None, *, area = None, 
@@ -114,6 +154,8 @@ class ListingService:
             if wanted_amenity and wanted_amenity not in _parse_amenities(listing.amenities):
                 continue
             item = listing.model_dump()
+            for field in PRIVATE_REASON_FIELDS:
+                item.pop(field, None)
             if not show_contact:
                 for field in CONTACT_FIELDS:
                     item.pop(field, None)
@@ -122,4 +164,27 @@ class ListingService:
 
     def list_all(self, status: str | None = None) -> list[dict[str, Any]]:
             wanted = ListingStatus(status) if status else None
-            return [l.model_dump() for l in self.listing_repo.list_all(wanted)]
+            return [
+                listing.model_dump(mode="json")
+                for listing in self.listing_repo.list_all(wanted)
+            ]
+
+    def moderation_queue(
+        self, *, page: int = 1, per_page: int = 20
+    ) -> dict[str, Any]:
+        listings, total = self.listing_repo.get_moderation_queue(
+            offset=(page - 1) * per_page,
+            limit=per_page,
+        )
+        return {
+            "listings": [listing.model_dump(mode="json") for listing in listings],
+            "page": page,
+            "per_page": per_page,
+            "total": total,
+        }
+
+    def list_for_landlord(self, landlord: dict | None) -> dict[str, Any]:
+        if not landlord or landlord["role"] != "landlord":
+            return _error("landlords only", "forbidden")
+        listings = self.listing_repo.list_for_landlord(landlord["id"])
+        return {"ok": True, "listings": [listing.model_dump() for listing in listings]}
