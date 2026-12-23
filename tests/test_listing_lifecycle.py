@@ -16,15 +16,14 @@ ALLOWED_TRANSITIONS = {
     (ListingStatus.PROVISIONAL, "resubmit"): ListingStatus.PENDING,
     (ListingStatus.PROVISIONAL, "withdraw"): ListingStatus.WITHDRAWN,
     (ListingStatus.APPROVED, "activate"): ListingStatus.ACTIVE,
-    (ListingStatus.APPROVED, "force_deactivate"): ListingStatus.FORCE_DEACTIVATED,
+    (ListingStatus.APPROVED, "force_deactivate"): ListingStatus.ADMIN_DEACTIVATED,
     (ListingStatus.APPROVED, "withdraw"): ListingStatus.WITHDRAWN,
     (ListingStatus.REJECTED, "resubmit"): ListingStatus.PENDING,
     (ListingStatus.ACTIVE, "deactivate"): ListingStatus.INACTIVE,
-    (ListingStatus.ACTIVE, "force_deactivate"): ListingStatus.FORCE_DEACTIVATED,
+    (ListingStatus.ACTIVE, "force_deactivate"): ListingStatus.ADMIN_DEACTIVATED,
     (ListingStatus.ACTIVE, "withdraw"): ListingStatus.WITHDRAWN,
     (ListingStatus.INACTIVE, "activate"): ListingStatus.ACTIVE,
     (ListingStatus.INACTIVE, "withdraw"): ListingStatus.WITHDRAWN,
-    (ListingStatus.FORCE_DEACTIVATED, "resubmit"): ListingStatus.PENDING,
 }
 
 

@@ -3,8 +3,9 @@ import threading
 import time
 from contextlib import contextmanager
 
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError, OperationalError, ProgrammingError
-from sqlmodel import SQLModel, Session, create_engine
+from sqlmodel import Session, SQLModel, create_engine
 
 from app.config import get_settings
 
@@ -35,8 +36,37 @@ engine = create_engine(
 def create_db_and_tables() -> None:
     # Ensure model modules are imported so tables are registered on metadata.
     import app.models  # noqa: F401
+    from app.models.user import User
 
     SQLModel.metadata.create_all(engine)
+    for index in User.__table__.indexes:
+        if index.unique and [column.name for column in index.columns] == ["student_id"]:
+            index.create(engine, checkfirst=True)
+    migrate_listing_moderation_schema()
+
+
+def migrate_listing_moderation_schema() -> None:
+    """Add moderation metadata and migrate the former forced-deactivation status."""
+    columns = {column["name"] for column in inspect(engine).get_columns("listing")}
+    new_columns = {
+        "rejection_reason": "VARCHAR",
+        "deactivation_reason": "VARCHAR",
+        "admin_deactivated_by_id": "INTEGER",
+        "admin_deactivated_at": "VARCHAR",
+    }
+
+    with engine.begin() as connection:
+        for column, sql_type in new_columns.items():
+            if column not in columns:
+                connection.execute(
+                    text(f"ALTER TABLE listing ADD COLUMN {column} {sql_type}")
+                )
+        connection.execute(
+            text(
+                "UPDATE listing SET status = 'admin_deactivated' "
+                "WHERE status = 'force_deactivated'"
+            )
+        )
 
 
 def drop_all() -> None:

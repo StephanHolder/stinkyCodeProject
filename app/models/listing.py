@@ -34,3 +34,7 @@ class Listing(SQLModel, table=True):
         ),
     )
     created_at: str
+    rejection_reason: str | None = None
+    deactivation_reason: str | None = None
+    admin_deactivated_by_id: int | None = Field(default=None, index=True)
+    admin_deactivated_at: str | None = None

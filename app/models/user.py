@@ -10,7 +10,7 @@ class UserBase(SQLModel):
     password: str
     role: str = ""
     display_name: Optional[str] = None
-    student_id: Optional[str] = None
+    student_id: Optional[str] = Field(default=None, index=True, unique=True)
     provisional: int = 0
 
 
