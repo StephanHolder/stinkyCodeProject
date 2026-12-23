@@ -122,6 +122,8 @@ class ListingService:
                 "admin_deactivated_by_id": actor["id"],
                 "admin_deactivated_at": _now(),
             }
+        elif action == "resubmit":
+            fields = {"rejection_reason": None}
         saved = self.listing_repo.transition_listing(
             listing_id,
             previous_status,

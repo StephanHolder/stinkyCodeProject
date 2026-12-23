@@ -155,3 +155,16 @@ def test_landlord_cannot_use_admin_actions_from_landlord_page(
     api_client.post(f"/landlord/listings/{listing_id}/action", data={"action": "approve"})
 
     assert _status_of(test_engine, listing_id) == ListingStatus.PENDING
+
+def test_resubmit_clears_the_old_rejection_reason(
+    api_client, landlord_data, test_engine, monkeypatch
+):
+    _login_as(monkeypatch, landlord_data["owner"])
+    listing_id = landlord_data["listings"]["rejected"]
+
+    api_client.post(f"/landlord/listings/{listing_id}/action", data={"action": "resubmit"})
+
+    with Session(test_engine) as session:
+        listing = session.get(Listing, listing_id)
+    assert listing.status == ListingStatus.PENDING
+    assert listing.rejection_reason is None
