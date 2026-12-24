@@ -22,15 +22,15 @@ Use **Create an account** to register as a landlord or student. Students choose 
 
 ## Seeded API accounts
 
-| Email | Password | Role |
-| --- | --- | --- |
-| `admin@example.com` | `admin-dev` | admin |
-| `student@example.com` | `stud-dev` | student (registered ID) |
-| `incoming@example.com` | `stud-dev` | student (provisional incoming) |
-| `landlord@example.com` | `land-dev` | landlord |
-| `landlord2@example.com` | `land-dev` | landlord |
+| Username | Website login | API login (email) | Password | Role |
+| --- | --- | --- | --- | --- |
+| `admin` | `admin` | `admin@example.com` | `admin-dev` | admin |
+| `student` | `202012345` (student ID) | `student@example.com` | `stud-dev` | student (registered ID) |
+| `incoming` | `incoming` | `incoming@example.com` | `stud-dev` | student (provisional incoming) |
+| `landlord` | `landlord` | `landlord@example.com` | `land-dev` | landlord |
+| `landlord2` | `landlord2` | `landlord2@example.com` | `land-dev` | landlord |
 
-JSON login: `POST /api/auth/login` with `{"email","password"}`. Other scenario endpoints identify the caller with the `X-User-Id` header (demo auth).
+Use the website login identifier and password in the Website login column. For JSON login, use `POST /api/auth/login` with `{"email","password"}` from the API login and Password columns. Other scenario endpoints identify the caller with the `X-User-Id` header (demo auth).
 
 ## Student brief
 
